@@ -1,25 +1,46 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 
 export default function ServiceLogin({ service }) {
-  const { login, SERVICE_CREDENTIALS } = useAuth();
+  const { signIn, SERVICE_CREDENTIALS } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
 
   const config = SERVICE_CREDENTIALS[service];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const result = login(service, username, password);
-    if (result.success) {
+    setError('');
+    try {
+      const { user } = await signIn(email, password);
+      
+      // Enforce department role
+      const userRole = user?.user_metadata?.role;
+      if (userRole !== service) {
+        await supabase.auth.signOut();
+        setError(`Access Denied: You do not have the required permissions for the ${config.label} department.`);
+        setShake(true);
+        setTimeout(() => setShake(false), 500);
+        return;
+      }
+
       if (Notification.permission === 'default') Notification.requestPermission();
       navigate(`/${service}`);
-    } else {
-      setError(result.error);
+    } catch (err) {
+      console.error("Login failed:", err);
+      // Specific error messaging
+      if (err.message?.includes('Invalid login credentials') || err.status === 400) {
+        setError('Invalid email or password. Please try again.');
+      } else if (err.message?.toLowerCase().includes('network') || err.message?.toLowerCase().includes('fetch')) {
+        setError('Network error: Cannot reach authentication server. Please check your internet connection.');
+      } else {
+        setError(err.message || 'Authentication failed. Please check your credentials.');
+      }
       setShake(true);
       setTimeout(() => setShake(false), 500);
     }
@@ -34,14 +55,14 @@ export default function ServiceLogin({ service }) {
         <p className="login-subtitle">AstraSOS Emergency Service Portal</p>
         <form onSubmit={handleSubmit} className="login-form">
           <div className="input-group">
-            <label>Username</label>
-            <input type="text" value={username} onChange={e => setUsername(e.target.value)}
-              placeholder="Enter service username" autoComplete="username" />
+            <label>Service Email</label>
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+              placeholder="e.g. police@sos.com" autoComplete="email" required />
           </div>
           <div className="input-group">
             <label>Password</label>
             <input type="password" value={password} onChange={e => setPassword(e.target.value)}
-              placeholder="Enter password" autoComplete="current-password" />
+              placeholder="Enter password" autoComplete="current-password" required />
           </div>
           {error && <div className="login-error">⚠ {error}</div>}
           <button type="submit" className="login-btn">Access Dashboard</button>
@@ -51,3 +72,4 @@ export default function ServiceLogin({ service }) {
     </div>
   );
 }
+

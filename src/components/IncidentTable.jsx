@@ -18,8 +18,73 @@ function formatTime(ts) {
 export default function IncidentTable({ incidents, loading, serviceColor }) {
   const [selected, setSelected] = useState(null);
 
-  if (loading) return <div className="dash-loader">Loading incidents...</div>;
-  if (!incidents.length) return <div className="dash-empty">No incidents assigned to this service</div>;
+  if (loading) {
+    return (
+      <>
+        <style>{`
+          @keyframes skeleton-pulse {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+          }
+        `}</style>
+        <div className="skeleton-container" style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '12px' }}>
+          {[1, 2, 3].map(i => (
+            <div key={i} className="skeleton-card" style={{
+              background: 'rgba(30, 41, 59, 0.5)',
+              border: '1px solid rgba(255, 255, 255, 0.05)',
+              borderRadius: '12px',
+              padding: '20px',
+              position: 'relative',
+              overflow: 'hidden'
+            }}>
+              <div className="skeleton-shine" style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent)',
+                animation: 'skeleton-pulse 1.5s infinite'
+              }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                <div style={{ height: '14px', width: '120px', background: 'rgba(255,255,255,0.07)', borderRadius: '4px' }}></div>
+                <div style={{ height: '18px', width: '70px', background: 'rgba(255,255,255,0.1)', borderRadius: '999px', marginLeft: 'auto' }}></div>
+              </div>
+              <div style={{ height: '16px', width: '220px', background: 'rgba(255,255,255,0.07)', borderRadius: '4px', marginBottom: '14px' }}></div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ height: '20px', width: '85px', background: 'rgba(59,130,246,0.15)', borderRadius: '6px' }}></div>
+                <div style={{ height: '20px', width: '85px', background: 'rgba(245,158,11,0.15)', borderRadius: '6px' }}></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (!incidents || !incidents.length) {
+    return (
+      <div className="dash-empty" style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '50px 20px',
+        background: 'rgba(30, 41, 59, 0.25)',
+        border: '1px dashed rgba(255, 255, 255, 0.08)',
+        borderRadius: '16px',
+        color: '#94A3B8',
+        textAlign: 'center',
+        marginTop: '12px'
+      }}>
+        <span style={{ fontSize: '28px', marginBottom: '12px' }}>📭</span>
+        <p style={{ margin: 0, fontWeight: 600, fontSize: '15px' }}>No active incidents for your department</p>
+        <span style={{ fontSize: '12px', color: '#64748B', marginTop: '8px' }}>
+          Last checked: {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -40,7 +105,26 @@ export default function IncidentTable({ incidents, loading, serviceColor }) {
               <tr key={inc.id} className={inc._isNew ? 'row-new' : ''}>
                 <td className="td-time">{formatTime(inc.created_at)}</td>
                 <td><span className={`sev-pill ${getSeverityClass(inc.final_severity || inc.severity)}`}>{inc.final_severity || inc.severity || 'PENDING'}</span></td>
-                <td className="td-threat">{inc.threat_type || '—'}</td>
+                <td className="td-threat">
+                  <div style={{ fontWeight: 600 }}>{inc.threat_type || '—'}</div>
+                  {inc.services_needed && Array.isArray(inc.services_needed) && inc.services_needed.length > 0 && (
+                    <div className="services-needed-row" style={{ display: 'flex', gap: '4px', marginTop: '4px', flexWrap: 'wrap' }}>
+                      {inc.services_needed.map(s => (
+                        <span key={s} className="service-mini-badge" style={{
+                          fontSize: '10px',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          fontWeight: 'bold',
+                          background: s === 'hospital' ? 'rgba(59,130,246,0.1)' : s === 'police' ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
+                          color: s === 'hospital' ? '#60A5FA' : s === 'police' ? '#FBBF24' : '#F87171',
+                          border: `1px solid ${s === 'hospital' ? 'rgba(59,130,246,0.2)' : s === 'police' ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)'}`
+                        }}>
+                          {s === 'hospital' ? '🏥 Hospital' : s === 'police' ? '🚓 Police' : '🚒 Fire'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </td>
                 <td><span className={`status-pill status-${(inc.status || '').toLowerCase()}`}>{inc.status || 'PENDING'}</span></td>
                 <td className="td-loc">{inc.latitude ? `${Number(inc.latitude).toFixed(4)}, ${Number(inc.longitude).toFixed(4)}` : '—'}</td>
                 <td><button className="btn-view" style={{ borderColor: serviceColor, color: serviceColor }} onClick={() => setSelected(inc)}>View</button></td>
@@ -66,7 +150,7 @@ export default function IncidentTable({ incidents, loading, serviceColor }) {
               </div>
               <div className="detail-item">
                 <h4>Severity Score</h4>
-                <p>{selected.severity_score != null ? `${(Number(selected.severity_score) * 100).toFixed(0)}%` : '—'}</p>
+                <p>{(selected.severity_score ?? selected.fusion_score) != null ? `${(Number(selected.severity_score ?? selected.fusion_score) * 100).toFixed(0)}%` : '—'}</p>
               </div>
               <div className="detail-item">
                 <h4>Status</h4>

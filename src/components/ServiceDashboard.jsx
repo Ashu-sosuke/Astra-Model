@@ -5,7 +5,7 @@ import IncidentTable from './IncidentTable';
 
 export default function ServiceDashboard({ service }) {
   const { logout, SERVICE_CREDENTIALS } = useAuth();
-  const { incidents, loading, newCount, clearNewCount } = useIncidents(service);
+  const { incidents, unroutedIncidents, loading, newCount, clearNewCount } = useIncidents(service);
   const navigate = useNavigate();
   const config = SERVICE_CREDENTIALS[service];
 
@@ -74,6 +74,11 @@ export default function ServiceDashboard({ service }) {
           )}
         </div>
         <IncidentTable incidents={incidents} loading={loading} serviceColor={config.color} />
+        
+        <div className="dash-section-header" style={{ marginTop: '40px' }}>
+          <h2>General / Unrouted Incidents</h2>
+        </div>
+        <IncidentTable incidents={unroutedIncidents} loading={loading} serviceColor={config.color} />
       </main>
     </div>
   );
